@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Legal Assistant</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons for UI elements -->
+    <script src="https://unpkg.com/lucide-react@0.294.0/dist/umd/lucide.min.js"></script>
+
+    <style>
+        /* Custom styles for a professional look */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+        }
+        .main-container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 1.5rem;
+        }
+        .card {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            padding: 2rem;
+        }
+        .btn-primary {
+            background-color: #2563eb; /* A strong blue */
+            color: white;
+            transition: background-color 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8; /* A darker blue on hover */
+        }
+        /* Style for the response to preserve formatting */
+        #response-card {
+            white-space: pre-wrap; /* This preserves line breaks and spacing */
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div class="card">
+            <div class="text-center mb-8">
+                <!-- App Icon and Title -->
+                <div class="flex items-center justify-center mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    <h1 class="text-3xl font-bold text-gray-800 ml-3">AI Legal Assistant</h1>
+                </div>
+                <p class="text-gray-500">Describe your situation, and the AI will provide relevant sections of Indian law and next steps.</p>
+            </div>
+
+            <!-- User Input Form -->
+            <div class="space-y-4">
+                <label for="situation-input" class="block text-sm font-medium text-gray-700">Describe your situation:</label>
+                <textarea id="situation-input" rows="6" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="e.g., 'A car hit my bike and the driver fled the scene.' or 'An online seller sent me a fake product and is not giving a refund.'"></textarea>
+                <button id="get-guidance-btn" class="w-full flex items-center justify-center btn-primary font-semibold py-3 px-4 rounded-lg shadow-sm">
+                    <span id="button-text">Get Guidance</span>
+                    <!-- Loading Spinner -->
+                    <div id="loading-spinner" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-white ml-3"></div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Response Display Area -->
+        <div id="response-container" class="mt-6 hidden">
+             <div class="card" id="response-card-wrapper">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">Legal Analysis:</h2>
+                <div id="response-content" class="text-gray-700 leading-relaxed">
+                    <!-- AI response will be injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Element References ---
+        const getGuidanceBtn = document.getElementById('get-guidance-btn');
+        const situationInput = document.getElementById('situation-input');
+        const responseContainer = document.getElementById('response-container');
+        const responseContent = document.getElementById('response-content');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const buttonText = document.getElementById('button-text');
+
+        // --- Core Application Logic ---
+
+        // This is the prompt template that instructs the AI.
+        // It's crucial for getting a well-structured and accurate response.
+        const systemPrompt = `
+You are an expert AI assistant specializing in Indian law. Your primary role is to provide clear, accurate, and actionable information based on the user's situation.
+
+**YOUR INSTRUCTIONS:**
+1.  Carefully analyze the user's situation provided.
+2.  Identify and list the primary applicable sections of Indian law. For each law, mention the full name (e.g., Indian Penal Code (IPC), 1860; Motor Vehicles Act, 1988).
+3.  For each legal section you list, provide a brief and simple explanation of what it means in the context of the user's situation.
+4.  Outline a clear, step-by-step guide on what the user should do next. This should be practical and easy to follow.
+5.  Structure your response clearly with headings like "Applicable Laws" and "Recommended Next Steps".
+6.  ALWAYS include the mandatory disclaimer at the very end of your response.
+`;
+        
+        const disclaimer = `
+---
+⚠️ **Disclaimer:** This information is for educational purposes only and does not constitute legal advice. AI-generated advice can have limitations or inaccuracies. Please consult with a qualified legal professional for advice specific to your situation.`;
+
+        // --- Event Listener for the button ---
+        getGuidanceBtn.addEventListener('click', handleGetGuidance);
+
+        async function handleGetGuidance() {
+            const userSituation = situationInput.value.trim();
+
+            if (!userSituation) {
+                // Replaced alert with a UI-based message
+                displayResponse("Please describe your situation in the text box before requesting guidance.");
+                return;
+            }
+
+            // --- UI Updates for Loading State ---
+            setLoadingState(true);
+
+            // --- API Call Logic ---
+            try {
+                // IMPORTANT: In a real app, this key would be on a secure server.
+                // For this project, the execution environment provides the key.
+                const apiKey = "AIzaSyCh7zEioZu6LC_TFIAX0QFfyxKeWWLqEMg"; 
+
+                // The model endpoint -- CORRECTED THE URL HERE
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+
+                // The payload sent to the Gemini API
+                const payload = {
+                    // The system prompt guides the model's behavior and response format
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    },
+                    // The user's query is the content to be processed
+                    contents: [{
+                        parts: [{ text: userSituation }]
+                    }],
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                
+                let generatedText = "Sorry, I couldn't generate a response. Please try again.";
+                if (result.candidates && result.candidates.length > 0 && result.candidates[0].content?.parts?.[0]?.text) {
+                   generatedText = result.candidates[0].content.parts[0].text;
+                }
+                
+                // Display the formatted response
+                displayResponse(generatedText + "\n" + disclaimer);
+
+            } catch (error) {
+                console.error("Error fetching guidance:", error);
+                displayResponse(`An error occurred. Please check your connection or API configuration and try again. \n\nDetails: ${error.message}`);
+            } finally {
+                // --- UI Updates to End Loading State ---
+                setLoadingState(false);
+            }
+        }
+
+        function setLoadingState(isLoading) {
+            if (isLoading) {
+                getGuidanceBtn.disabled = true;
+                loadingSpinner.classList.remove('hidden');
+                buttonText.textContent = 'Analyzing...';
+                responseContainer.classList.add('hidden');
+            } else {
+                getGuidanceBtn.disabled = false;
+                loadingSpinner.classList.add('hidden');
+                buttonText.textContent = 'Get Guidance';
+            }
+        }
+
+        function displayResponse(text) {
+            responseContent.textContent = text;
+            responseContainer.classList.remove('hidden');
+        }
+
+    </script>
+</body>
+</html>
+
